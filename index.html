@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Web RPG — 完全版</title>
+<style>
+:root{
+  --bg1:#0f1724; --bg2:#172031; --card:#2b3947; --accent:#7dd3fc; --muted:#94a3b8;
+  --btn:#60a5fa; --win:#93c5fd; --autoOn:#34d399; --autoOff:#ef4444;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font-family:"Noto Sans JP","Arial",sans-serif;background:linear-gradient(180deg,var(--bg1),var(--bg2));color:#eef2ff}
+.container{position:relative;height:100vh;width:100vw;overflow:hidden;padding:12px}
+
+/* Gold */
+#gold{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-weight:800;font-size:20px;color:var(--win)}
+
+/* 敵 */
+#enemy{width:33vmin; height:33vmin; max-width:260px; max-height:260px;
+  background:linear-gradient(180deg,#ffffff,#f3f4f6);
+  border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,0.55);
+  position:absolute; top:24%; left:50%; transform:translateX(-50%); cursor:pointer;
+  display:flex; align-items:center; justify-content:center; font-weight:900; color:#111;
+}
+
+/* HP */
+#enemyHpContainer{width:38vmin; max-width:300px; height:28px; background:#6b7280; position:absolute; top:18%; left:50%; transform:translateX(-50%); border-radius:8px; overflow:hidden}
+#enemyHp{height:100%; width:100%; background:linear-gradient(90deg,#34d399,#10b981); transition:width .18s linear, background .18s linear}
+#enemyHpText{position:absolute; top:14%; left:50%; transform:translate(-50%,-120%); font-size:15px; color:#eef2ff; background:transparent; font-weight:700}
+
+/* EXP */
+#expContainer{width:48vmin; max-width:520px; height:20px; background:#374151; position:absolute; left:50%; transform:translateX(-50%); bottom:84px; border-radius:10px; overflow:hidden}
+#expBar{height:100%; width:0; background:#ffffff; transition:width .18s linear}
+
+/* Level */
+#level{position:absolute; bottom:112px; left:50%; transform:translateX(-50%); font-size:18px; font-weight:700}
+
+/* 自動攻撃切替（左寄せ） */
+#autoAttackToggle{position:absolute; left:18px; top:50%; transform:translateY(-50%); padding:10px 14px; border-radius:10px; background:var(--autoOff); border:none; cursor:pointer; font-weight:800; color:#fff;}
+
+/* 右側メニューボタン */
+.sideBtn{position:absolute; right:18px; padding:10px 14px; border-radius:10px; background:var(--card); border:1px solid rgba(255,255,255,0.04); cursor:pointer; margin-bottom:8px; color:#ecfeff; font-weight:700}
+#fishBtn{top:18%}
+#craftBtn{top:28%}
+#upgradeBtn{top:38%}
+#inventoryBtn{top:48%}
+#rewardBtn{top:58%}
+
+/* メニュー共通 */
+.menuScreen{display:none; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:44%; height:66%; background:linear-gradient(180deg,var(--card),#243241); border-radius:14px; padding:18px; box-shadow:0 12px 30px rgba(2,6,23,0.6); overflow:auto}
+.menuScreen h2{margin:4px 0 12px 0; font-size:20px; color:var(--accent)}
+.muted{color:var(--muted); font-size:13px; margin-bottom:8px}
+.bigBtn{display:block; margin:10px auto; padding:10px 16px; border-radius:10px; background:linear-gradient(90deg,var(--btn),#3b82f6); border:none; color:#fff; font-weight:800; cursor:pointer}
+.menuScreen button:disabled{opacity:.45; cursor:not-allowed}
+
+/* inventory list */
+#inventoryList{display:flex; flex-direction:column; gap:8px; align-items:center; margin-top:8px}
+.invItem{width:90%; padding:8px 12px; background:rgba(255,255,255,0.03); border-radius:8px; display:flex; justify-content:space-between; align-items:center}
+.invItem button{padding:6px 8px; border-radius:6px; background:#06b6d4; border:none; color:#012; cursor:pointer; font-weight:700}
+
+/* fishing */
+#fishingArea{width:120px; height:120px; background:linear-gradient(180deg,#93c5fd,#7dd3fc); border-radius:999px; margin:10px auto; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 18px rgba(0,0,0,0.35)}
+#fishingBarContainer{width:86%; height:28px; background:#1f2937; border-radius:8px; margin:12px auto; overflow:hidden; display:none}
+#fishingBar{height:100%; width:0; background:linear-gradient(90deg,#a7f3d0,#60a5fa); transition:width .05s linear}
+#fishCountdown{font-size:20px; font-weight:900; margin-top:8px; text-align:center}
+
+/* boost display */
+#boostDisplay{position:absolute; right:16px; bottom:10px; color:#a7f3d0; font-weight:700}
+
+/* small animations */
+.goldGain{position:absolute; color:#fde68a; font-weight:800; font-size:16px; animation:floatUp 1s ease-out forwards}
+.errorMsg{position:absolute; left:50%; top:60%; transform:translate(-50%,0); background:rgba(239,68,68,0.9); padding:8px 14px; border-radius:10px; font-weight:800; animation:errorAnim 1s forwards; color:#fff}
+@keyframes floatUp{from{transform:translateY(0);opacity:1}to{transform:translateY(-36px);opacity:0}}
+@keyframes errorAnim{0%{opacity:0; transform:translate(-50%,10px) scale(.95)} 50%{opacity:1; transform:translate(-50%,0) scale(1.03)} 100%{opacity:0; transform:translate(-50%,-10px) scale(1)}}
+
+/* responsive */
+@media(max-width:900px){
+  .menuScreen{width:92%;height:72%}
+  #expContainer{width:86%}
+  #enemy{width:40vmin; height:40vmin}
+  #enemyHpContainer{width:44vmin}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div id="gold">Gold: 0</div>
+
+  <div id="enemyHpContainer"><div id="enemyHp"></div></div>
+  <div id="enemyHpText">0 / 0</div>
+  <div id="enemy">ENEMY</div>
+
+  <div id="level">Level: 1</div>
+  <div id="expContainer"><div id="expBar"></div></div>
+
+  <button id="autoAttackToggle">自動攻撃: OFF</button>
+
+  <button id="fishBtn" class="sideBtn">釣り</button>
+  <button id="craftBtn" class="sideBtn">クラフト</button>
+  <button id="upgradeBtn" class="sideBtn">アップグレード</button>
+  <button id="inventoryBtn" class="sideBtn">インベントリ</button>
+  <button id="rewardBtn" class="sideBtn">リワード</button>
+
+  <div id="boostDisplay"></div>
+
+  <!-- ====== UPGRADE MENU ====== -->
+  <div id="upgradeMenu" class="menuScreen">
+    <h2>アップグレード</h2>
+    <div class="muted">ポイント: <span id="upgradePoints">0</span></div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <div class="invItem" style="width:auto;padding:6px 10px">自動攻撃: <span id="uiAutoAttack" style="margin-left:8px">未</span></div>
+      <div class="invItem" style="width:auto;padding:6px 10px">攻撃力Lv: <span id="uiAttackPower" style="margin-left:8px">0</span>/10</div>
+      <div class="invItem" style="width:auto;padding:6px 10px">攻撃速度Lv: <span id="uiAttackSpeed" style="margin-left:8px">0</span>/5</div>
+      <div class="invItem" style="width:auto;padding:6px 10px">ゴールドブーストLv: <span id="uiGoldBoost" style="margin-left:8px">0</span>/5</div>
+    </div>
+
+    <button id="buyAutoAttack" class="bigBtn">自動攻撃を購入 (必要: 1P)</button>
+    <button id="buyAttackPower" class="bigBtn">攻撃力アップを購入</button>
+    <button id="buyAttackSpeed" class="bigBtn">自動攻撃速度を購入</button>
+    <button id="buyGoldBoost" class="bigBtn">ゴールド増加を購入</button>
+
+    <div style="margin-top:12px;">
+      <button id="resetUpgrades" class="bigBtn" style="background:#f97316">アップグレードをリセット (50 Gold)</button>
+    </div>
+
+    <button id="closeUpgrade" class="bigBtn" style="background:#ef4444">閉じる</button>
+  </div>
+
+  <!-- ====== CRAFT MENU ====== -->
+  <div id="craftMenu" class="menuScreen">
+    <h2>クラフト</h2>
+    <div class="muted">釣竿はGold 1000（1個のみ）。石の剣はGold150 + 木材×5 + 石×9。</div>
+
+    <div class="invItem">
+      <div><strong>釣竿</strong><div class="muted">費用: Gold 1000</div></div>
+      <div><button id="craftRodBtn">作成</button></div>
+    </div>
+
+    <div class="invItem">
+      <div><strong>石の剣</strong><div class="muted">費用: Gold150, 木材×5, 石×9</div></div>
+      <div><button id="craftStoneSwordBtn">作成</button></div>
+    </div>
+
+    <div style="margin-top:12px" class="muted">所持: <span id="uiWood">木材 0</span> / <span id="uiStone">石 0</span> / <span id="uiSwords">石の剣 0</span> / <span id="uiRod">釣竿: なし</span></div>
+
+    <button id="closeCraft" class="bigBtn" style="background:#ef4444">閉じる</button>
+  </div>
+
+  <!-- ====== FISH MENU ====== -->
+  <div id="fishMenu" class="menuScreen">
+    <h2>釣り</h2>
+    <div id="fishingArea"></div>
+    <div class="muted">釣りの成果（基本）: ポーション(ポイント2x) 15% / ポーション(Exp2x) 15% / 木材 35% / 石 35% (連打でポーション確率UP)</div>
+
+    <div style="text-align:center;margin-top:8px">
+      <button id="fishStartBtn" class="bigBtn" style="background:linear-gradient(90deg,#34d399,#10b981)">釣る</button>
+      <button id="closeFish" class="bigBtn" style="background:#ef4444">閉じる</button>
+    </div>
+
+    <div id="fishCountdown" style="display:none;"></div>
+    <div id="fishingBarContainer" style="display:none;"><div id="fishingBar"></div></div>
+    <div id="fishTapArea" style="display:none;text-align:center;margin-top:8px">
+      <button id="fishTapBtn" class="bigBtn">連打！</button>
+      <div style="font-size:13px;color:var(--muted);margin-top:6px">連打数でレア度が上がります</div>
+    </div>
+  </div>
+
+  <!-- ====== INVENTORY MENU ====== -->
+  <div id="inventoryMenu" class="menuScreen">
+    <h2>インベントリ</h2>
+    <div class="muted">釣りで手に入れたポーションや素材をここで管理・使用できます。</div>
+
+    <div style="margin-top:8px" class="muted">素材: <span id="invWood">木材 0</span> / <span id="invStone">石 0</span> / <span id="invSwords">石の剣 0</span> / <span id="invRod">釣竿: なし</span></div>
+
+    <div id="inventoryList"></div>
+
+    <button id="closeInventory" class="bigBtn" style="background:#ef4444">閉じる</button>
+  </div>
+
+  <!-- ====== REWARD MENU ====== -->
+  <div id="rewardMenu" class="menuScreen">
+    <h2>リワードコード</h2>
+    <div class="muted">コードを入力すると報酬を受け取れます（同じコードは1回のみ）。</div>
+
+    <input id="rewardInput" placeholder="コードを入力（例: ThankForPlaying）" style="width:84%;padding:8px;border-radius:8px;border:none;margin:12px auto;display:block">
+    <button id="rewardSubmit" class="bigBtn">受け取る</button>
+    <div style="margin-top:8px;color:var(--muted);font-size:13px">有効なコード: <strong>ThankForPlaying</strong>（5000G + 1500Exp）</div>
+
+    <button id="closeReward" class="bigBtn" style="background:#ef4444">閉じる</button>
+  </div>
+
+</div>
+
+<script>
+/* ===================== ゲームデータ ===================== */
+const STORAGE_KEY = 'rpg_full_v2';
+let gold = 0;
+let exp = 0;
+let level = 1;
+let upgradePoints = 0;
+const maxLevel = 200;
+let enemyMaxHp = Math.max(level * 5);
+let enemyHp = enemyMaxHp;
+const baseGold = 5; // 初期敵報酬
+const baseExp = 2;
+
+const baseDamage = 1;
+
+let upgrades = { autoAttack:0, attackPower:0, attackSpeed:0, goldBoost:0 };
+let stoneSwords = 0;
+let wood = 0;
+let stone = 0;
+let hasRod = false;
+let inventory = []; // ポーション配列: {type:'point2x'|'exp2x', name: ''}
+let boostEffects = { point2x:0, exp2x:0 }; // seconds remaining
+let usedRewardCodes = [];
+
+let currentlyFishing = false;
+
+const attackPowerCosts = [1,1,3,3,5,5,15,15,15,15]; // 10段階
+const attackSpeedCosts = [10,10,25,50,75]; // 5段階
+const attackSpeedMs = [2500,2000,1000,500,200];
+
+let lastAutoAttack = Date.now();
+
+/* ===================== DOM ===================== */
+const goldEl = document.getElementById('gold');
+const enemyEl = document.getElementById('enemy');
+const enemyHpEl = document.getElementById('enemyHp');
+const enemyHpTextEl = document.getElementById('enemyHpText');
+const expBarEl = document.getElementById('expBar');
+const levelEl = document.getElementById('level');
+const autoAttackToggle = document.getElementById('autoAttackToggle');
+
+const fishBtn = document.getElementById('fishBtn');
+const craftBtn = document.getElementById('craftBtn');
+const upgradeBtn = document.getElementById('upgradeBtn');
+const inventoryBtn = document.getElementById('inventoryBtn');
+const rewardBtn = document.getElementById('rewardBtn');
+
+const upgradeMenu = document.getElementById('upgradeMenu');
+const craftMenu = document.getElementById('craftMenu');
+const fishMenu = document.getElementById('fishMenu');
+const inventoryMenu = document.getElementById('inventoryMenu');
+const rewardMenu = document.getElementById('rewardMenu');
+
+const upgradePointsEl = document.getElementById('upgradePoints');
+const uiAutoAttack = document.getElementById('uiAutoAttack');
+const uiAttackPower = document.getElementById('uiAttackPower');
+const uiAttackSpeed = document.getElementById('uiAttackSpeed');
+const uiGoldBoost = document.getElementById('uiGoldBoost');
+
+const craftRodBtn = document.getElementById('craftRodBtn');
+const craftStoneSwordBtn = document.getElementById('craftStoneSwordBtn');
+const uiWood = document.getElementById('uiWood');
+const uiStone = document.getElementById('uiStone');
+const uiSwords = document.getElementById('uiSwords');
+const uiRod = document.getElementById('uiRod');
+
+const fishStartBtn = document.getElementById('fishStartBtn');
+const closeFishBtn = document.getElementById('closeFish');
+const fishCountdownEl = document.getElementById('fishCountdown');
+const fishingBarContainer = document.getElementById('fishingBarContainer');
+const fishingBar = document.getElementById('fishingBar');
+const fishTapArea = document.getElementById('fishTapArea') || document.getElementById('fishTapArea');
+const fishTapBtn = document.getElementById('fishTapBtn');
+
+const inventoryListEl = document.getElementById('inventoryList');
+const invWood = document.getElementById('invWood');
+const invStone = document.getElementById('invStone');
+const invSwords = document.getElementById('invSwords');
+const invRod = document.getElementById('invRod');
+
+const rewardInput = document.getElementById('rewardInput');
+const rewardSubmit = document.getElementById('rewardSubmit');
+
+const boostDisplay = document.getElementById('boostDisplay');
+
+/* ===================== 保存・読み込み ===================== */
+function saveData(){
+  const data = {
+    gold, exp, level, upgradePoints, upgrades,
+    stoneSwords, wood, stone, hasRod, inventory, boostEffects, usedRewardCodes
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function loadData(){
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if(!raw) return;
+  try{
+    const d = JSON.parse(raw);
+    gold = d.gold||0;
+    exp = d.exp||0;
+    level = d.level||1;
+    upgradePoints = d.upgradePoints||0;
+    upgrades = d.upgrades || upgrades;
+    stoneSwords = d.stoneSwords || 0;
+    wood = d.wood || 0;
+    stone = d.stone || 0;
+    hasRod = !!d.hasRod;
+    inventory = d.inventory || [];
+    boostEffects = d.boostEffects || { point2x:0, exp2x:0 };
+    usedRewardCodes = d.usedRewardCodes || [];
+  }catch(e){
+    console.error('load error', e);
+  }
+}
+
+/* ===================== UI 更新 ===================== */
+function updateGold(){ goldEl.textContent = `Gold: ${Math.floor(gold)}`; }
+function updateEnemyHp(){
+  const pct = Math.max(0, (enemyHp / enemyMaxHp) * 100);
+  enemyHpEl.style.width = pct + '%';
+  if(pct > 50) enemyHpEl.style.background = 'linear-gradient(90deg,#34d399,#10b981)';
+  else if(pct > 20) enemyHpEl.style.background = 'linear-gradient(90deg,#facc15,#f97316)';
+  else enemyHpEl.style.background = 'linear-gradient(90deg,#fb7185,#ef4444)';
+  enemyHpTextEl.textContent = `${Math.max(0, Math.floor(enemyHp))} / ${Math.floor(enemyMaxHp)}`;
+}
+function updateExpUI(){
+  const need = requiredExp(level);
+  const pct = Math.min(100, (exp / need) * 100);
+  expBarEl.style.width = pct + '%';
+  levelEl.textContent = `Level: ${level}`;
+}
+function updateUpgradeUI(){
+  upgradePointsEl.textContent = upgradePoints;
+  uiAutoAttack.textContent = upgrades.autoAttack ? '購入済み' : '未購入';
+  uiAttackPower.textContent = upgrades.attackPower;
+  uiAttackSpeed.textContent = upgrades.attackSpeed;
+  uiGoldBoost.textContent = upgrades.goldBoost;
+}
+function updateMaterialsUI(){
+  uiWood.textContent = `木材 ${wood}`;
+  uiStone.textContent = `石 ${stone}`;
+  uiSwords.textContent = `石の剣 ${stoneSwords}`;
+  uiRod.textContent = `釣竿: ${hasRod ? 'あり' : 'なし'}`;
+  invWood.textContent = `木材 ${wood}`;
+  invStone.textContent = `石 ${stone}`;
+  invSwords.textContent = `石の剣 ${stoneSwords}`;
+  invRod.textContent = `釣竿: ${hasRod ? 'あり' : 'なし'}`;
+}
+function updateInventoryUI(){
+  inventoryListEl.innerHTML = '';
+  if(inventory.length === 0){
+    const msg = document.createElement('div'); msg.className = 'muted'; msg.textContent = '所持ポーションはありません';
+    inventoryListEl.appendChild(msg);
+  } else {
+    inventory.forEach((it, idx)=>{
+      const row = document.createElement('div'); row.className = 'invItem';
+      const left = document.createElement('div'); left.textContent = it.name;
+      const right = document.createElement('div');
+      const btn = document.createElement('button'); btn.textContent = '使用';
+      btn.addEventListener('click', ()=> useInventoryItem(idx));
+      right.appendChild(btn);
+      row.appendChild(left); row.appendChild(right);
+      inventoryListEl.appendChild(row);
+    });
+  }
+}
+function updateBoostDisplay(){
+  const parts = [];
+  if(boostEffects.point2x > 0) parts.push(`Pt2x: ${formatSeconds(boostEffects.point2x)}`);
+  if(boostEffects.exp2x > 0) parts.push(`Exp2x: ${formatSeconds(boostEffects.exp2x)}`);
+  boostDisplay.textContent = parts.join(' | ');
+}
+
+/* ===================== ヘルパー ===================== */
+function requiredExp(lv){ return lv * 10; }
+function formatSeconds(s){ const m = Math.floor(s/60); const sec = s%60; return `${m}m${sec}s`; }
+function showFloating(text, isError=false){
+  if(isError){
+    const e = document.createElement('div'); e.className = 'errorMsg'; e.textContent = text;
+    document.body.appendChild(e); setTimeout(()=> e.remove(), 1200);
+  } else {
+    const g = document.createElement('div'); g.className = 'goldGain'; g.textContent = text;
+    // place near top-centre
+    g.style.left = (window.innerWidth/2 - 10) + 'px';
+    g.style.top = (window.innerHeight*0.28) + 'px';
+    document.body.appendChild(g); setTimeout(()=> g.remove(), 900);
+  }
+}
+
+/* ===================== 戦闘 / 敵生成 ===================== */
+function spawnEnemy(){
+  // ユーザーの要望: enemyMaxHp = level * 5 を採用（最低1）
+  enemyMaxHp = Math.max(5, level * 5);
+  enemyHp = enemyMaxHp;
+  updateEnemyHp();
+}
+function calculateAttackMultiplier(){
+  // 攻撃力アップは2^n、石の剣は (3 * count) multiplier as requested
+  const attackPowerMultiplier = Math.pow(2, upgrades.attackPower);
+  const swordMultiplier = stoneSwords > 0 ? (3 * stoneSwords) : 1;
+  return attackPowerMultiplier * swordMultiplier;
+}
+function getEffectiveDamage(){
+  return baseDamage * calculateAttackMultiplier();
+}
+function attackEnemy(){
+  // 釣り中は攻撃無効
+  if(currentlyFishing) return;
+
+  // 敵が既に倒れているなら次の敵を出す（重複して報酬が出るのを防ぐ）
+  if(enemyHp <= 0){
+    spawnEnemy();
+    return;
+  }
+
+  const dmg = getEffectiveDamage();
+  enemyHp -= dmg;
+
+  if(enemyHp <= 0){
+    enemyHp = 0;
+    // reward calculation
+    const rewardGold = baseGold * (upgrades.goldBoost + 1) * (boostEffects.point2x > 0 ? 2 : 1);
+    const rewardExp = baseExp * (boostEffects.exp2x > 0 ? 2 : 1);
+
+    gold += rewardGold;
+    exp += rewardExp;
+    showFloating('+' + Math.floor(rewardGold));
+
+    // レベルアップ判定
+    while(exp >= requiredExp(level) && level < maxLevel){
+      exp -= requiredExp(level);
+      level++;
+      // アップグレードポイント増加（ポイント2倍中は2P、そうでなければ1P）
+      upgradePoints += (boostEffects.point2x > 0 ? 2 : 1);
+    }
+
+    // 次の敵
+    spawnEnemy();
+  }
+  updateEnemyHp(); updateExpUI(); updateGold(); updateUpgradeUI(); saveData();
+}
+enemyEl.addEventListener('click', attackEnemy);
+
+/* ===================== 自動攻撃タイマー ===================== */
+let autoAttackEnabled = false;
+autoAttackToggle.addEventListener('click', ()=>{
+  if(!upgrades.autoAttack){
+    showFloating('自動攻撃は未購入です', true);
+    return;
+  }
+  autoAttackEnabled = !autoAttackEnabled;
+  autoAttackToggle.textContent = `自動攻撃: ${autoAttackEnabled ? 'ON' : 'OFF'}`;
+  autoAttackToggle.style.background = autoAttackEnabled ? 'var(--autoOn)' : 'var(--autoOff)';
+  // lastAutoAttack をリセットして即座に発動しないようコントロール
+  lastAutoAttack = Date.now();
+});
+
+// 200ms ごとに自動攻撃可否確認
+setInterval(()=>{
+  // 秒単位でブースト減少
+  if(boostEffects.point2x > 0) boostEffects.point2x--;
+  if(boostEffects.exp2x > 0) boostEffects.exp2x--;
+
+  // 自動攻撃
+  if(upgrades.autoAttack && autoAttackEnabled && !currentlyFishing){
+    const sp = upgrades.attackSpeed > 0 ? attackSpeedMs[upgrades.attackSpeed - 1] : 3000;
+    const now = Date.now();
+    if(now - lastAutoAttack >= sp){
+      lastAutoAttack = now;
+      attackEnemy();
+    }
+  }
+  updateBoostDisplay();
+}, 1000); // 1秒周期（ブースト管理用）。Auto attack checks will effectively work in 1s resolution (good enough)
+
+/* ===================== メニュー表示制御 ===================== */
+function hideAllMenus(){ document.querySelectorAll('.menuScreen').forEach(m=>m.style.display='none'); }
+document.getElementById('upgradeBtn').addEventListener('click', ()=> { hideAllMenus(); upgradeMenu.style.display = 'block'; });
+document.getElementById('craftBtn').addEventListener('click', ()=> { hideAllMenus(); craftMenu.style.display = 'block'; });
+document.getElementById('fishBtn').addEventListener('click', ()=> { hideAllMenus(); fishMenu.style.display = 'block'; });
+document.getElementById('inventoryBtn').addEventListener('click', ()=> { hideAllMenus(); inventoryMenu.style.display = 'block'; updateInventoryUI(); updateMaterialsUI(); });
+document.getElementById('rewardBtn').addEventListener('click', ()=> { hideAllMenus(); rewardMenu.style.display = 'block'; });
+
+document.getElementById('closeUpgrade').addEventListener('click', ()=> upgradeMenu.style.display='none');
+document.getElementById('closeCraft').addEventListener('click', ()=> craftMenu.style.display='none');
+document.getElementById('closeFish').addEventListener('click', ()=> {
+  if(currentlyFishing){ showFloating('釣り中は閉じられません', true); return; }
+  fishMenu.style.display='none';
+});
+document.getElementById('closeInventory').addEventListener('click', ()=> inventoryMenu.style.display='none');
+document.getElementById('closeReward').addEventListener('click', ()=> rewardMenu.style.display='none');
+
+/* ===================== アップグレード処理 ===================== */
+document.getElementById('buyAutoAttack').addEventListener('click', ()=>{
+  if(upgradePoints >= 1 && upgrades.autoAttack < 1){
+    upgradePoints--; upgrades.autoAttack = 1; updateUpgradeUI(); saveData(); showFloating('自動攻撃購入');
+  } else showFloating('ポイント不足または既に購入', true);
+});
+
+document.getElementById('buyAttackPower').addEventListener('click', ()=>{
+  const lvl = upgrades.attackPower;
+  if(lvl >= 10){ showFloating('攻撃力は最大です', true); return; }
+  const cost = attackPowerCosts[lvl] || 999;
+  if(upgradePoints >= cost){
+    upgradePoints -= cost; upgrades.attackPower++; updateUpgradeUI(); saveData(); showFloating(`攻撃力Lv+1`);
+  } else showFloating('アップグレードポイントが足りません', true);
+});
+
+document.getElementById('buyAttackSpeed').addEventListener('click', ()=>{
+  if(upgrades.autoAttack < 1){ showFloating('自動攻撃を先に購入してください', true); return; }
+  const lvl = upgrades.attackSpeed;
+  if(lvl >= 5){ showFloating('攻撃速度は最大です', true); return; }
+  const cost = attackSpeedCosts[lvl] || 999;
+  if(upgradePoints >= cost){
+    upgradePoints -= cost; upgrades.attackSpeed++; updateUpgradeUI(); saveData(); showFloating(`攻撃速度Lv+1`);
+  } else showFloating('アップグレードポイントが足りません', true);
+});
+
+document.getElementById('buyGoldBoost').addEventListener('click', ()=>{
+  if(upgrades.goldBoost >= 5){ showFloating('ゴールドブーストは最大です', true); return; }
+  if(upgradePoints >= 1){
+    upgradePoints -= 1; upgrades.goldBoost++; updateUpgradeUI(); saveData(); showFloating('ゴールドブーストLv+1');
+  } else showFloating('アップグレードポイントが足りません', true);
+});
+
+document.getElementById('resetUpgrades').addEventListener('click', ()=>{
+  if(gold < 50){ showFloating('Goldが足りません（50必要）', true); return; }
+  if(!confirm('本当にアップグレードをリセットしますか？（50Gold消費、購入で使ったポイントを返却）')) return;
+
+  // 返却ポイント計算
+  let refund = 0;
+  refund += upgrades.autoAttack ? 1 : 0;
+  for(let i=0;i<upgrades.attackPower;i++) refund += (attackPowerCosts[i] || 0);
+  for(let i=0;i<upgrades.attackSpeed;i++) refund += (attackSpeedCosts[i] || 0);
+  refund += upgrades.goldBoost; // each goldBoost cost 1
+
+  upgrades = { autoAttack:0, attackPower:0, attackSpeed:0, goldBoost:0 };
+  upgradePoints += refund;
+  gold -= 50;
+  updateUpgradeUI(); updateGold(); saveData();
+  showFloating(`リセット完了。${refund}Pを返却しました`);
+});
+
+/* ===================== クラフト処理 ===================== */
+/* 釣竿はGold1000（所持していなければ作成可）。石の剣はGold150 + 木5 + 石9。 */
+craftRodBtn.addEventListener('click', ()=>{
+  if(hasRod){ showFloating('既に釣竿を所有しています', true); return; }
+  if(gold >= 1000){
+    gold -= 1000; hasRod = true; updateGold(); updateMaterialsUI(); saveData(); showFloating('釣竿を作成しました');
+  } else showFloating('Goldが足りません（1000必要）', true);
+});
+
+craftStoneSwordBtn.addEventListener('click', ()=>{
+  if(gold >= 150 && wood >= 5 && stone >= 9){
+    gold -= 150; wood -= 5; stone -= 9; stoneSwords++; updateGold(); updateMaterialsUI(); saveData(); showFloating('石の剣を作成しました');
+  } else showFloating('素材またはGoldが足りません', true);
+});
+
+/* ===================== 釣り処理（画面内で処理） ===================== */
+const fishCountdown = document.getElementById('fishCountdown');
+const fishBarContainer = document.getElementById('fishingBarContainer');
+const fishBarEl = document.getElementById('fishingBar');
+const fishTapContainer = document.getElementById('fishTapArea');
+const fishTap = document.getElementById('fishTapBtn');
+
+let fishingClicks = 0;
+let fishingTimerId = null;
+let fishingStartTime = 0;
+
+function startFishingSequence(){
+  if(!hasRod){ showFloating('釣竿が必要です（クラフトまたは入手）', true); return; }
+  if(currentlyFishing) return;
+  currentlyFishing = true;
+  // disable close button by adding a flag (close handler checks currentlyFishing)
+  document.getElementById('closeFish').disabled = true;
+  document.getElementById('fishStartBtn').disabled = true;
+
+  // countdown 3,2,1
+  let count = 3;
+  fishCountdown.style.display = 'block';
+  fishCountdown.textContent = count;
+  const cd = setInterval(()=>{
+    count--;
+    if(count > 0){
+      fishCountdown.textContent = count;
+    } else {
+      clearInterval(cd);
+      fishCountdown.style.display = 'none';
+      // 開始：表示バー・連打ボタン
+      fishingBarContainer.style.display = 'block';
+      fishTap.style.display = 'inline-block';
+      fishingClicks = 0;
+      fishBarEl.style.width = '0%';
+      fishingStartTime = Date.now();
+      const duration = 3000; // 3秒間連打
+      fishTapContainer.style.display = 'block';
+      // Document click for extra speed counting (but avoid counting clicks on UI buttons)
+      function clickHandler(e){
+        // don't count clicks on buttons to avoid double count when clicking the tap button (we handle tap button separately)
+        if(e.target.tagName.toLowerCase() === 'button') return;
+        fishingClicks++;
+      }
+      document.addEventListener('click', clickHandler);
+
+      fishingTimerId = setInterval(()=>{
+        const elapsed = Date.now() - fishingStartTime;
+        const pct = Math.min(100, (elapsed / duration) * 100);
+        fishBarEl.style.width = pct + '%';
+        if(elapsed >= duration){
+          clearInterval(fishingTimerId);
+          document.removeEventListener('click', clickHandler);
+          fishBarContainer.style.display = 'none';
+          fishTapContainer.style.display = 'none';
+          fishTap.style.display = 'none';
+          fishCountdown.style.display = 'none';
+          fishTapContainer.style.display = 'none';
+          document.getElementById('closeFish').disabled = false;
+          document.getElementById('fishStartBtn').disabled = false;
+          currentlyFishing = false;
+          // 最低でもタップ回数はfishTap buttonで増えるはず; but we add internal taps too
+          determineFishingReward(fishingClicks);
+        }
+      }, 50);
+    }
+  }, 1000);
+}
+
+fishStartBtn.addEventListener('click', startFishingSequence);
+if(fishTap) fishTap.addEventListener('click', ()=> { if(currentlyFishing) fishingClicks++; });
+
+function determineFishingReward(clicks){
+  // base weights (percent-like): point2x 15, exp2x 15, wood 35, stone 35
+  const base = { point2x:15, exp2x:15, wood:35, stone:35 };
+  // clicks increase potion chances. Compute bonus 0..1
+  const bonus = Math.min(clicks / 30, 1); // 30回でフルボーナス
+  const weights = {
+    point2x: base.point2x * (1 + bonus),
+    exp2x: base.exp2x * (1 + bonus),
+    wood: base.wood,
+    stone: base.stone
+  };
+  // normalize and pick
+  const total = weights.point2x + weights.exp2x + weights.wood + weights.stone;
+  let r = Math.random() * total;
+  if(r < weights.point2x){
+    // point2x potion
+    inventory.push({ type:'point2x', name:'ポイント2倍ポーション (30分)' });
+    showFloating('ポイント2倍ポーションを獲得！');
+  } else if(r < weights.point2x + weights.exp2x){
+    inventory.push({ type:'exp2x', name:'Exp2倍ポーション (30分)' });
+    showFloating('Exp2倍ポーションを獲得！');
+  } else if(r < weights.point2x + weights.exp2x + weights.wood){
+    wood += 1;
+    showFloating('木材 ×1');
+  } else {
+    stone += 1;
+    showFloating('石 ×1');
+  }
+  updateMaterialsUI();
+  updateInventoryUI();
+  saveData();
+}
+
+/* ===================== インベントリ利用 ===================== */
+function updateAllInventoryDisplays(){ updateInventoryUI(); updateMaterialsUI(); }
+function useInventoryItem(idx){
+  const it = inventory[idx];
+  if(!it) return;
+  if(it.type === 'point2x'){
+    boostEffects.point2x = 30 * 60; // 30分 -> 1800秒
+    showFloating('ポイント2倍を発動！');
+  } else if(it.type === 'exp2x'){
+    boostEffects.exp2x = 30 * 60;
+    showFloating('Exp2倍を発動！');
+  }
+  inventory.splice(idx,1);
+  updateAllInventoryDisplays(); saveData();
+}
+
+/* ===================== リワードコード処理 ===================== */
+rewardSubmit.addEventListener('click', ()=>{
+  const code = document.getElementById('rewardInput').value.trim();
+  if(!code){ showFloating('コードを入力してください', true); return; }
+  if(usedRewardCodes.includes(code)){ showFloating('このコードは既に使用済みです', true); return; }
+
+  if(code === 'ThankForPlaying'){
+    gold += 5000;
+    exp += 1500;
+    usedRewardCodes.push(code);
+    showFloating('報酬: Gold+5000 / Exp+1500');
+    // 可能なレベルアップ処理
+    while(exp >= requiredExp(level) && level < maxLevel){
+      exp -= requiredExp(level);
+      level++;
+      upgradePoints += (boostEffects.point2x > 0 ? 2 : 1);
+    }
+    updateGold(); updateExpUI(); updateUpgradeUI(); saveData();
+  } else if(code === 'RPG'){
+    gold += 250;
+    usedRewardCodes.push(code);
+    showFloating('Gold+250 を受け取りました');
+    updateGold(); saveData();
+  } else if(code === 'SecretCode'){
+    stoneSwords += 2;
+    upgradePoints += 5;
+    exp += 500;
+    usedRewardCodes.push(code);
+    showFloating('石の剣×2, Pt+5, Exp+500 を受け取りました');
+    updateMaterialsUI(); updateExpUI(); updateUpgradeUI(); saveData();
+  } else {
+    showFloating('無効なコードです', true);
+  }
+});
+
+/* ===================== 保存/初期化 ===================== */
+function updateAllUI(){
+  updateGold(); updateEnemyHp(); updateExpUI(); updateUpgradeUI(); updateMaterialsUI(); updateInventoryUI(); updateBoostDisplay();
+}
+function saveAndUI(){ saveData(); updateAllUI(); }
+
+loadData();
+spawnEnemy();
+updateAllUI();
+
+// 自動保存（5秒ごと）
+setInterval(()=>{ saveData(); }, 5000);
+
+/* ========== 追加: 初期デバッグ用リソース（コメント解除で使う） ========== */
+/* gold = 2000; wood = 3; stone = 10; hasRod = true; inventory.push({type:'point2x',name:'Pt2x'}); updateAllUI(); saveData(); */
+
+</script>
+</body>
+</html>
